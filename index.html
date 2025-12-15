@@ -1,0 +1,388 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>URL to QR Code Converter</title>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
+    <style>
+        body {
+            font-family: Arial, sans-serif;
+            max-width: 600px;
+            margin: 50px auto;
+            padding: 20px;
+            background-color: #f5f5f5;
+        }
+        .container {
+            background: white;
+            padding: 30px;
+            border-radius: 10px;
+            box-shadow: 0 2px 10px rgba(0,0,0,0.1);
+            text-align: center;
+        }
+        h1 {
+            color: #333;
+            margin-bottom: 30px;
+        }
+        input[type="url"] {
+            width: 100%;
+            padding: 12px;
+            border: 2px solid #ddd;
+            border-radius: 5px;
+            font-size: 16px;
+            margin-bottom: 20px;
+            box-sizing: border-box;
+        }
+        .options {
+            display: flex;
+            justify-content: space-between;
+            margin-bottom: 20px;
+            gap: 15px;
+        }
+        .option-group {
+            flex: 1;
+        }
+        .option-group label {
+            display: block;
+            margin-bottom: 5px;
+            font-weight: bold;
+            color: #333;
+        }
+        input[type="color"] {
+            width: 100%;
+            height: 40px;
+            border: 2px solid #ddd;
+            border-radius: 5px;
+            cursor: pointer;
+        }
+        input[type="file"] {
+            width: 100%;
+            padding: 8px;
+            border: 2px solid #ddd;
+            border-radius: 5px;
+            font-size: 14px;
+        }
+        .bg-option {
+            margin-bottom: 20px;
+        }
+
+        button {
+            background-color: #007bff;
+            color: white;
+            padding: 12px 30px;
+            border: none;
+            border-radius: 5px;
+            font-size: 16px;
+            cursor: pointer;
+            margin-bottom: 20px;
+        }
+        button:hover {
+            background-color: #0056b3;
+        }
+        #qrcode {
+            margin-top: 20px;
+        }
+        #qrcode img {
+            border: 1px solid #ddd;
+            border-radius: 5px;
+        }
+        #downloadBtn {
+            background-color: #28a745;
+            margin-top: 15px;
+            display: none;
+        }
+        #downloadBtn:hover {
+            background-color: #218838;
+        }
+        input[type="range"] {
+            width: 100%;
+            margin: 5px 0;
+        }
+        .option-group span {
+            font-size: 12px;
+            color: #666;
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <h1>URL to QR Code Converter</h1>
+        <input type="url" id="urlInput" placeholder="Enter URL here (e.g., https://example.com)" required>
+        
+        <div class="options">
+            <div class="option-group">
+                <label for="qrColor">QR Code Color:</label>
+                <input type="color" id="qrColor" value="#000000">
+            </div>
+        </div>
+        
+        <div class="bg-option">
+            <label for="bgImage">Background Image (optional):</label>
+            <input type="file" id="bgImage" accept="image/*,.svg" onchange="testFileInput()">
+            <div id="fileTest" style="margin-top: 10px; color: #666;"></div>
+        </div>
+        
+        <div class="options">
+            <div class="option-group">
+                <label for="bgOpacitySlider">Background Opacity:</label>
+                <input type="range" id="bgOpacitySlider" min="0" max="200" value="100" oninput="adjustOpacity('bg', this.value)">
+                <span id="bgOpacityValue">100%</span>
+            </div>
+            <div class="option-group">
+                <label for="qrOpacitySlider">QR Code Opacity:</label>
+                <input type="range" id="qrOpacitySlider" min="0" max="200" value="100" oninput="adjustOpacity('qr', this.value)">
+                <span id="qrOpacityValue">100%</span>
+            </div>
+        </div>
+        
+        <button onclick="generateQR()">Generate QR Code</button>
+        <div id="qrcode"></div>
+    </div>
+
+    <script>
+        function generateQR() {
+            const url = document.getElementById('urlInput').value.trim();
+            const qrcodeDiv = document.getElementById('qrcode');
+            
+            if (!url) {
+                alert('Please enter a URL');
+                return;
+            }
+            
+            // Basic URL validation
+            try {
+                new URL(url);
+            } catch {
+                alert('Please enter a valid URL');
+                return;
+            }
+            
+            // Clear previous QR code
+            qrcodeDiv.innerHTML = '';
+            
+            // Get color values
+            const qrColor = document.getElementById('qrColor').value.replace('#', '');
+            const bgImageFile = document.getElementById('bgImage').files[0];
+            
+            // Generate QR code using QR Server API
+            const qrUrl = `https://api.qrserver.com/v1/create-qr-code/?size=200x200&data=${encodeURIComponent(url)}&color=${qrColor}&bgcolor=ffffff&format=png`;
+            
+            const img = document.createElement('img');
+            img.crossOrigin = 'anonymous';
+            img.src = qrUrl;
+            img.alt = 'QR Code';
+            img.style.maxWidth = '100%';
+            
+            qrcodeDiv.appendChild(img);
+            
+            // Check if background image is selected
+            if (bgImageFile) {
+                console.log('Background image file detected:', bgImageFile.name);
+                // Wait for QR image to load, then add background
+                img.onload = function() {
+                    console.log('QR image loaded, calling addBackgroundImage...');
+                    setTimeout(() => {
+                        addBackgroundImage(img, bgImageFile, qrcodeDiv);
+                    }, 100);
+                };
+            } else {
+                console.log('No background image selected');
+                // Add download button after image loads
+                img.onload = function() {
+                    const downloadBtn = document.createElement('button');
+                    downloadBtn.id = 'downloadBtn';
+                    downloadBtn.textContent = 'Download QR Code';
+                    downloadBtn.style.display = 'block';
+                    downloadBtn.onclick = () => downloadQR(img);
+                    qrcodeDiv.appendChild(downloadBtn);
+                };
+            }
+        }
+        function addBackgroundImage(qrImg, bgImageFile, qrcodeDiv) {
+            console.log('addBackgroundImage called with:', bgImageFile.name);
+            
+            const reader = new FileReader();
+            reader.onload = function(e) {
+                console.log('FileReader loaded');
+                
+                const canvas = document.createElement('canvas');
+                const ctx = canvas.getContext('2d');
+                canvas.width = 400;
+                canvas.height = 400;
+                
+                const bgImg = new Image();
+                bgImg.onload = function() {
+                    console.log('Background image loaded, original size:', bgImg.width, 'x', bgImg.height);
+                    // Apply background opacity
+                    ctx.globalAlpha = bgOpacity;
+                    ctx.drawImage(bgImg, 0, 0, 400, 400);
+                    console.log('Background image drawn to canvas 400x400');
+                    
+                    // Create temporary canvas to process QR code
+                    const tempCanvas = document.createElement('canvas');
+                    const tempCtx = tempCanvas.getContext('2d');
+                    tempCanvas.width = 400;
+                    tempCanvas.height = 400;
+                    
+                    // Draw QR code to fill temp canvas
+                    tempCtx.drawImage(qrImg, 0, 0, 400, 400);
+                    
+                    // Get image data and make white pixels transparent
+                    const imageData = tempCtx.getImageData(0, 0, 400, 400);
+                    const data = imageData.data;
+                    
+                    for (let i = 0; i < data.length; i += 4) {
+                        // If pixel is white (or close to white), make it transparent
+                        if (data[i] > 240 && data[i + 1] > 240 && data[i + 2] > 240) {
+                            data[i + 3] = 0; // Set alpha to 0 (transparent)
+                        }
+                    }
+                    
+                    // Put the modified image data back
+                    tempCtx.putImageData(imageData, 0, 0);
+                    
+                    // Apply QR code opacity and draw
+                    ctx.globalAlpha = qrOpacity;
+                    ctx.drawImage(tempCanvas, 0, 0);
+                    
+                    // Add 2px black border around QR code
+                    ctx.globalAlpha = 1;
+                    ctx.strokeStyle = '#000000';
+                    ctx.lineWidth = 2;
+                    ctx.strokeRect(1, 1, 398, 398);
+                    
+                    console.log('Canvas created, replacing image');
+                    
+                    // Clear the div and add the canvas directly
+                    qrcodeDiv.innerHTML = '';
+                    
+                    // Style the canvas
+                    canvas.style.maxWidth = '100%';
+                    canvas.style.border = '1px solid #ddd';
+                    canvas.style.borderRadius = '5px';
+                    canvas.style.display = 'block';
+                    canvas.style.margin = '20px auto';
+                    
+                    // Add canvas to the page
+                    qrcodeDiv.appendChild(canvas);
+                    
+                    // Add download button
+                    const downloadBtn = document.createElement('button');
+                    downloadBtn.id = 'downloadBtn';
+                    downloadBtn.textContent = 'Download QR Code';
+                    downloadBtn.style.display = 'block';
+                    downloadBtn.onclick = () => downloadCanvas(canvas);
+                    qrcodeDiv.appendChild(downloadBtn);
+                    
+                    console.log('Background image process completed');
+                };
+                
+                bgImg.onerror = function() {
+                    console.error('Failed to load background image');
+                };
+                
+                bgImg.src = e.target.result;
+            };
+            
+            reader.onerror = function() {
+                console.error('FileReader error');
+            };
+            
+            reader.readAsDataURL(bgImageFile);
+        }
+        
+        function downloadCanvas(canvas) {
+            const filename = prompt('Enter filename for QR code:', 'qrcode');
+            if (!filename) return;
+            
+            const finalFilename = filename.endsWith('.pdf') ? filename : filename + '.pdf';
+            
+            const { jsPDF } = window.jspdf;
+            const pdf = new jsPDF();
+            const imgData = canvas.toDataURL('image/jpeg', 0.9);
+            
+            // Add QR code to PDF (centered)
+            const imgWidth = 100;
+            const imgHeight = 100;
+            const x = (pdf.internal.pageSize.getWidth() - imgWidth) / 2;
+            const y = (pdf.internal.pageSize.getHeight() - imgHeight) / 2;
+            
+            pdf.addImage(imgData, 'JPEG', x, y, imgWidth, imgHeight);
+            pdf.save(finalFilename);
+        }
+        
+        function downloadQR(img) {
+            const filename = prompt('Enter filename for QR code:', 'qrcode');
+            if (!filename) return;
+            
+            const finalFilename = filename.endsWith('.pdf') ? filename : filename + '.pdf';
+            
+            // Convert to canvas first
+            const canvas = document.createElement('canvas');
+            const ctx = canvas.getContext('2d');
+            canvas.width = img.width || 200;
+            canvas.height = img.height || 200;
+            
+            // Fill white background
+            ctx.fillStyle = 'white';
+            ctx.fillRect(0, 0, canvas.width, canvas.height);
+            ctx.drawImage(img, 0, 0);
+            
+            // Create PDF
+            const { jsPDF } = window.jspdf;
+            const pdf = new jsPDF();
+            const imgData = canvas.toDataURL('image/jpeg', 0.9);
+            
+            // Add QR code to PDF (centered)
+            const imgWidth = 100;
+            const imgHeight = 100;
+            const x = (pdf.internal.pageSize.getWidth() - imgWidth) / 2;
+            const y = (pdf.internal.pageSize.getHeight() - imgHeight) / 2;
+            
+            pdf.addImage(imgData, 'JPEG', x, y, imgWidth, imgHeight);
+            pdf.save(finalFilename);
+        }
+        
+
+        function testFileInput() {
+            const file = document.getElementById('bgImage').files[0];
+            const testDiv = document.getElementById('fileTest');
+            if (file) {
+                testDiv.textContent = `File selected: ${file.name} (${file.size} bytes)`;
+                testDiv.style.color = 'green';
+            } else {
+                testDiv.textContent = 'No file selected';
+                testDiv.style.color = 'red';
+            }
+        }
+        
+        let bgOpacity = 1;
+        let qrOpacity = 1;
+        
+        function adjustOpacity(type, value) {
+            const opacity = value / 100;
+            
+            if (type === 'bg') {
+                bgOpacity = opacity;
+                document.getElementById('bgOpacityValue').textContent = value + '%';
+            } else {
+                qrOpacity = opacity;
+                document.getElementById('qrOpacityValue').textContent = value + '%';
+            }
+            
+            // Regenerate if QR code exists
+            const qrcodeDiv = document.getElementById('qrcode');
+            if (qrcodeDiv.children.length > 0) {
+                generateQR();
+            }
+        }
+        
+        // Allow Enter key to generate QR code
+        document.getElementById('urlInput').addEventListener('keypress', function(e) {
+            if (e.key === 'Enter') {
+                generateQR();
+            }
+        });
+    </script>
+</body>
+</html>
